@@ -46,16 +46,13 @@ export const DatasetStudioScreen: React.FC<DatasetStudioScreenProps> = ({
   const [variablesInput, setVariablesInput] = useState('');
   const [expectedOutput, setExpectedOutput] = useState('');
 
-  // Live Gemini Prompt Testing Modal State
+  // Local AI Prompt Testing Modal State
   const [activeTestPrompt, setActiveTestPrompt] = useState<{
     title: string;
     promptText: string;
     variables: string[];
   } | null>(null);
   const [variableValues, setVariableValues] = useState<Record<string, string>>({});
-  const [selectedPreset, setSelectedPreset] = useState<
-    'hydrogen-low' | 'hydrogen-medium' | 'hydrogen-high'
-  >('hydrogen-low');
   const [isGenerating, setIsGenerating] = useState(false);
   const [generationResult, setGenerationResult] = useState<string | null>(null);
   const [usedModel, setUsedModel] = useState<string | null>(null);
@@ -102,7 +99,7 @@ export const DatasetStudioScreen: React.FC<DatasetStudioScreenProps> = ({
     return text;
   };
 
-  const handleRunLiveGemini = async () => {
+  const handleRunLocalAI = async () => {
     const promptToRun = getInterpolatedPrompt();
     if (!promptToRun) return;
 
@@ -112,21 +109,12 @@ export const DatasetStudioScreen: React.FC<DatasetStudioScreenProps> = ({
     setUsedModel(null);
     const startTime = Date.now();
 
-    const thinkingLevel =
-      selectedPreset === 'hydrogen-high'
-        ? 'HIGH'
-        : selectedPreset === 'hydrogen-medium'
-          ? 'MEDIUM'
-          : 'LOW';
-
     try {
       const res = await fetch('/api/gemini/run-prompt', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           prompt: promptToRun,
-          model: 'gemini-4-hydrogen',
-          thinkingLevel,
         }),
       });
 
@@ -134,10 +122,10 @@ export const DatasetStudioScreen: React.FC<DatasetStudioScreenProps> = ({
       setExecutionTimeMs(Date.now() - startTime);
 
       if (!res.ok || !data.success) {
-        setGenerationError(data.error || 'Failed to generate response from Gemini API.');
+        setGenerationError(data.error || 'Failed to generate response from local AI.');
       } else {
         setGenerationResult(data.text);
-        setUsedModel(data.model || 'gemini-4-hydrogen');
+        setUsedModel(data.model || 'Unknown model');
       }
     } catch (err: unknown) {
       setGenerationError(
@@ -195,7 +183,7 @@ export const DatasetStudioScreen: React.FC<DatasetStudioScreenProps> = ({
           SK AI Studio — AI Datasets &amp; Gemini Prompt Workflows
         </h1>
         <p className="text-sm text-[var(--text-sec)] mt-1">
-          Copy dataset definitions directly into Google AI Studio, test prompt workflows live with Gemini 4 Hydrogen, or inspect GKE &amp; Pub/Sub Cloud Assist architectures.
+          Copy dataset definitions directly into Google AI Studio, test prompt workflows with local AI, or inspect GKE &amp; Pub/Sub Cloud Assist architectures.
         </p>
       </div>
 
@@ -503,7 +491,7 @@ export const DatasetStudioScreen: React.FC<DatasetStudioScreenProps> = ({
         </div>
       </section>
 
-      {/* Live Gemini AI Testing Modal */}
+      {/* Local AI Testing Modal */}
       {activeTestPrompt && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 overflow-y-auto">
           <div className="w-full max-w-2xl my-8 rounded-2xl bg-[var(--surface)] border border-[var(--border)] p-6 shadow-2xl space-y-5">
@@ -516,10 +504,10 @@ export const DatasetStudioScreen: React.FC<DatasetStudioScreenProps> = ({
                 <div>
                   <div className="flex items-center gap-2">
                     <h2 className="text-base font-bold text-[var(--text)]">
-                      Live Gemini AI Prompt Runner
+                      Local AI Prompt Runner
                     </h2>
                     <span className="px-2 py-0.5 rounded text-[10px] font-mono-num font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-                      gemini-4-hydrogen
+                      Ollama · local only
                     </span>
                   </div>
                   <p className="text-xs text-[var(--text-sec)] mt-0.5">
@@ -571,7 +559,7 @@ export const DatasetStudioScreen: React.FC<DatasetStudioScreenProps> = ({
             {/* Interpolated Prompt Preview */}
             <div className="space-y-1.5">
               <div className="flex items-center justify-between text-xs font-semibold text-[var(--text-sec)]">
-                <span>Final Prompt Sent to Gemini:</span>
+                <span>Final Prompt Sent to Local AI:</span>
                 <span className="text-[10px] font-mono-num text-[var(--text-ter)]">
                   {getInterpolatedPrompt().length} chars
                 </span>
@@ -581,46 +569,18 @@ export const DatasetStudioScreen: React.FC<DatasetStudioScreenProps> = ({
               </div>
             </div>
 
-            {/* Controls Bar: Model selector & Run button */}
+            {/* Controls Bar: Run button */}
             <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-              <div className="flex items-center gap-2">
-                <label className="text-xs font-medium text-[var(--text-sec)]">
-                  Model:
-                </label>
-                <select
-                  value={selectedPreset}
-                  onChange={(e) =>
-                    setSelectedPreset(
-                      e.target.value as
-                        | 'hydrogen-low'
-                        | 'hydrogen-medium'
-                        | 'hydrogen-high'
-                    )
-                  }
-                  className="h-9 px-2.5 rounded-lg bg-[var(--bg)] border border-[var(--border)] text-xs text-[var(--text)] outline-none focus:border-[var(--primary)]"
-                >
-                  <option value="hydrogen-low">
-                    gemini-4-hydrogen · Fast (Recommended)
-                  </option>
-                  <option value="hydrogen-medium">
-                    gemini-4-hydrogen · Balanced Reasoning
-                  </option>
-                  <option value="hydrogen-high">
-                    gemini-4-hydrogen · Deep Reasoning
-                  </option>
-                </select>
-              </div>
-
               <button
                 type="button"
                 disabled={isGenerating}
-                onClick={handleRunLiveGemini}
+                onClick={handleRunLocalAI}
                 className="inline-flex items-center gap-2 px-5 py-2 rounded-lg bg-[#1B5E20] hover:bg-[#114216] disabled:opacity-60 text-white text-xs font-semibold transition-colors min-h-[38px]"
               >
                 {isGenerating ? (
                   <>
                     <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>Executing with Gemini...</span>
+                    <span>Executing with local AI...</span>
                   </>
                 ) : (
                   <>
@@ -648,7 +608,7 @@ export const DatasetStudioScreen: React.FC<DatasetStudioScreenProps> = ({
                 <div className="flex items-center justify-between pb-2 border-b border-[var(--border)]">
                   <div className="flex items-center gap-2 text-xs font-semibold text-[var(--text)]">
                     <Sparkles className="w-4 h-4 text-emerald-600" />
-                    <span>Gemini AI Generated Output</span>
+                    <span>Local AI Generated Output</span>
                     {usedModel && (
                       <span className="text-[11px] font-mono-num font-normal text-[var(--text-sec)]">
                         ({usedModel})
