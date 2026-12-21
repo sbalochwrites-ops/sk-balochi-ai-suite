@@ -1,0 +1,49 @@
+name: Free local-only AI build verification
+on:
+  workflow_dispatch:
+  push:
+    branches: ['ci/free-local-ai-verify-2026-12-21']
+    paths: ['.github/workflows/verify-local-ai.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      OLLAMA_NO_CLOUD: '1'
+      OLLAMA_MODEL: qwen2.5:1.5b
+      GEMINI_API_KEY: ''
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.5'
+      - name: Install locked dependencies
+        run: bun install --frozen-lockfile --ignore-scripts
+      - name: Local tests, type checking and production frontend build
+        run: |
+          node --test tests/ai-fallback.test.mjs
+          bun run lint
+          bun run build
+          test -s dist/index.html
+      - name: Check server starts without a cloud API key
+        shell: bash
+        run: |
+          set -euo pipefail
+          HOST=127.0.0.1 PORT=18756 bun run start > "$RUNNER_TEMP/ai-server.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in {1..20}; do
+            if curl -fsS http://127.0.0.1:18756/api/health > "$RUNNER_TEMP/health.json"; then break; fi
+            sleep 1
+          done
+          node -e 'const x=JSON.parse(require("fs").readFileSync(process.env.RUNNER_TEMP+"/health.json"));if(x.geminiEnabled!==false||x.provider!=="ollama")process.exit(1);console.log("Local-only health verified")'
+          code=$(curl -s -o "$RUNNER_TEMP/result.json" -w '%{http_code}' -H 'Content-Type: application/json' -d '{"prompt":" "}' http://127.0.0.1:18756/api/gemini/run-prompt)
+          test "$code" = 400
+          echo 'No real cloud API request or hosted deployment.'
